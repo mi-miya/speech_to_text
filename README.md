@@ -67,6 +67,24 @@
 
 **`launch.vbs`** をダブルクリック → 画面に緑色の「書」のアイコンが表示されれば起動成功
 
+デスクトップやタスクバーから起動したい場合は、このフォルダで PowerShell を開いて
+一度実行するとショートカットが作られます:
+
+```powershell
+$dir = (Get-Location).Path
+$ws = New-Object -ComObject WScript.Shell
+$s = $ws.CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\音声入力ツール.lnk")
+$s.TargetPath = "$env:SystemRoot\System32\wscript.exe"
+$s.Arguments = "`"$dir\launch.vbs`""
+$s.WorkingDirectory = $dir
+$s.IconLocation = "$dir\icon.ico,0"
+$s.Save()
+```
+
+リンク先を `launch.vbs` ではなく `wscript.exe` にしているのは、`.lnk` のリンク先が
+実行ファイルでないとタスクバーにピン留めできないためです。作ったショートカットを
+右クリック →「タスクバーにピン留めする」で登録できます。
+
 ### 音声入力
 
 **方法1: 「書」のアイコンをクリック**
@@ -202,12 +220,12 @@ Bluetooth イヤホンは、マイクを使い始めるたびに「音楽用の�
 
 ```
 speech_to_text/
-├── app/                 # アプリケーションコード
-├── sounds/              # 効果音
+├── app/                 # アプリケーションコード（効果音は app/sounds.py が生成）
 ├── logs/                # ログファイル
 ├── build/               # ポータブル版作成用
 ├── config.json          # 設定ファイル（自動生成）
 ├── config.default.json  # デフォルト設定
+├── icon.ico             # ショートカット用アイコン
 ├── requirements.txt     # 依存ライブラリ一覧
 ├── install.bat          # インストールスクリプト
 ├── launch.vbs           # 起動スクリプト
