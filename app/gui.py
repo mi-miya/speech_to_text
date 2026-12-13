@@ -10,6 +10,13 @@ from .logger import logger
 WIDGET_SIZE = 60
 SCREEN_MARGIN = 20
 
+# ウィンドウを丸く見せるための透過色。円の外側をこの色で塗り、Windows に
+# 透明として扱わせる。円や文字に使わない、ほぼ黒の色にしておく
+TRANSPARENT = "#010101"
+# 読み上げツール（「読」）とそろえた、ボタンの文字と書体
+LABEL = "書"
+LABEL_FONT = ("Yu Gothic UI", -22, "bold")
+
 
 def _get_work_area():
     """タスクバーを除いた作業領域 (left, top, right, bottom) を返す。
@@ -43,20 +50,18 @@ class FloatingWidget:
         self.root.attributes('-alpha', 0.8)  # Transparency
         x, y = self._initial_position()
         self.root.geometry(f"{WIDGET_SIZE}x{WIDGET_SIZE}+{x}+{y}")
-        self.root.configure(bg='black')
+        # 円の外側（四角いウィンドウの角）を透明にして、丸いボタンだけを見せる
+        self.root.configure(bg=TRANSPARENT)
+        self.root.wm_attributes("-transparentcolor", TRANSPARENT)
 
-        # Make generic window transparent color (chroma key) if needed,
-        # but for now we just use a dark bg.
-        # self.root.wm_attributes("-transparentcolor", "white")
-
-        self.canvas = tk.Canvas(self.root, width=60, height=60, bg='black', highlightthickness=0)
+        self.canvas = tk.Canvas(self.root, width=60, height=60, bg=TRANSPARENT, highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
 
         # Draw circle button
         self.circle = self.canvas.create_oval(5, 5, 55, 55, fill='green', outline='white', width=2)
 
-        # Draw "MIC" text or icon representation
-        self.text_id = self.canvas.create_text(30, 30, text="MIC", fill="white", font=("Arial", 10, "bold"))
+        # 状態は円の色で示し、文字は「書」のままにする（読み上げツールの「読」と同じ）
+        self.text_id = self.canvas.create_text(30, 30, text=LABEL, fill="white", font=LABEL_FONT)
 
         # Bind events
         # Use ButtonRelease for click to distinguish from drag
@@ -183,13 +188,8 @@ class FloatingWidget:
 
     def _update_ui(self, state, color):
         try:
+            # 状態（待機・録音中・文字起こし中・読み込み中）は円の色だけで示す
             self.canvas.itemconfig(self.circle, fill=color)
-            # Maybe update text too
-            short_text = "MIC"
-            if state == "RECORDING": short_text = "REC"
-            elif state == "TRANSCRIBING": short_text = "..."
-            elif state == "LOADING": short_text = "LOAD"
-            self.canvas.itemconfig(self.text_id, text=short_text)
         except Exception as e:
             logger.error(f"GUI Error: {e}")
 
