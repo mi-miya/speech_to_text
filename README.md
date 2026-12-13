@@ -201,7 +201,7 @@ Bluetooth イヤホンは、マイクを使い始めるたびに「音楽用の�
 ## フォルダ構成
 
 ```
-stt_whisper/
+speech_to_text/
 ├── app/                 # アプリケーションコード
 ├── sounds/              # 効果音
 ├── logs/                # ログファイル
