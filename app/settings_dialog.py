@@ -479,7 +479,10 @@ class SettingsDialog:
         ttk.Separator(tab, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=15)
         row += 1
 
-        info_text = "ノイズフロア: この値以下の音は無視（環境ノイズ除去）\n発話判定閾値: この値を超えたら発話として認識"
+        info_text = ("この2つは、認識精度タブの「無音区間を除いて認識する (VAD)」を\n"
+                     "オフにしたときだけ使います。オンの間は、声があるかどうかを VAD が判定します。\n"
+                     "ノイズフロア: この値以下の音は無視（環境ノイズ除去）\n"
+                     "発話判定閾値: この値を超えたら発話として認識")
         ttk.Label(tab, text=info_text, foreground='gray').grid(row=row, column=0, columnspan=2, sticky='w')
 
         tab.columnconfigure(1, weight=1)

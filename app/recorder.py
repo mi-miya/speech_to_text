@@ -19,6 +19,9 @@ PRE_ROLL_SECONDS = 1.0
 # 開いたままのマイクを見張る間隔と、音が届かなくなったら開き直すまでの時間
 WATCH_INTERVAL = 2.0
 STALL_SECONDS = 3.0
+# 最大振幅 (int16) がこれ未満なら、マイクがミュートか音が来ていないとみなす
+# （実測: ミュート時の最大振幅は 2。声の入っていた最小の録音は 163）
+MUTED_MAX_AMP = 20
 
 _WAVE_MAPPER = 0xFFFFFFFF
 _DRVM_MAPPER_PREFERRED_GET = 0x2000 + 21
@@ -67,6 +70,32 @@ class Capture:
     audio: Any = None
     skipped_reason: Optional[str] = None
     preprocess_info: dict = field(default_factory=dict)
+
+
+def silence_reason(rms: float, max_amp: float, vad_filter: bool,
+                   silence_threshold: float, noise_floor: float) -> Optional[str]:
+    """録音を文字起こしせずに捨てる理由を返す。文字起こしするなら None
+
+    VAD がオンのときは、音量では捨てない（マイクがミュートのときだけ捨てる）。
+    声があるかどうかは VAD のほうが正確に見分ける。音量で判定していたころは、
+    小さめの声や間の長い録音を捨てていた（実測: 直近1000件で捨てた16件のうち
+    9件に声が入っていた。RMS は録音全体の平均なので、黙っている時間が長いと
+    下がる。168秒の録音が丸ごと捨てられた）。同じ16件で、声の無い7件はすべて
+    VAD が「声は0秒」と判定したので、音量の判定が無くても空の結果になる。
+
+    VAD がオフのときは、無音をそのまま Whisper に渡すと話していない文が
+    出やすいので、設定の閾値で判定する。
+    """
+    if max_amp < MUTED_MAX_AMP:
+        return "muted"
+    if vad_filter:
+        return None
+    if max_amp < silence_threshold:
+        return "max_amp_below_silence_threshold"
+    # 環境ノイズ（キーボードの音など）を除く
+    if rms < noise_floor:
+        return "rms_below_noise_floor"
+    return None
 
 
 def _default_input_name() -> Optional[str]:
@@ -330,17 +359,15 @@ class Recorder:
                 max_amp=float(max_amp),
             )
 
-            # 最大振幅チェック
-            if max_amp < current_settings.silence_threshold:
-                logger.info(f"Audio ignored: Max amplitude too low ({max_amp:.2f} < {current_settings.silence_threshold})")
-                capture.skipped_reason = "max_amp_below_silence_threshold"
-                return capture
-
-            # RMSチェック：環境ノイズレベルを除外（人の声のRMSは通常600以上、キーボード音は200-300程度）
-            noise_floor = current_settings.noise_floor
-            if rms < noise_floor:
-                logger.info(f"Audio ignored: RMS too low ({rms:.2f} < {noise_floor}), likely background noise or keyboard")
-                capture.skipped_reason = "rms_below_noise_floor"
+            capture.skipped_reason = silence_reason(
+                float(rms), float(max_amp),
+                vad_filter=current_settings.vad_filter,
+                silence_threshold=current_settings.silence_threshold,
+                noise_floor=current_settings.noise_floor,
+            )
+            if capture.skipped_reason:
+                logger.info(f"Audio ignored: {capture.skipped_reason} "
+                            f"(RMS={rms:.2f}, Max={max_amp:.2f})")
                 return capture
 
             # -----------------
