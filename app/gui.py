@@ -33,6 +33,37 @@ def _get_work_area():
     return None
 
 
+class _MonitorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+
+def work_area_at(x, y):
+    """(x, y) に最も近いモニターの、タスクバーを除いた範囲を返す。取得できなければ None。"""
+    try:
+        user32 = ctypes.WinDLL("user32")
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        user32.MonitorFromPoint.restype = wintypes.HMONITOR
+        user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_MonitorInfo)]
+        info = _MonitorInfo(cbSize=ctypes.sizeof(_MonitorInfo))
+        monitor = user32.MonitorFromPoint(wintypes.POINT(x, y), 2)  # MONITOR_DEFAULTTONEAREST
+        if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            return None
+        r = info.rcWork
+        return r.left, r.top, r.right, r.bottom
+    except OSError:
+        return None
+
+
+def keep_visible(x, y, size):
+    """アイコン全体が見える位置に直す。タスクバーの裏や画面の外だと、つかめなくなるため。"""
+    area = work_area_at(x + size // 2, y + size // 2)
+    if area is None:
+        return x, y
+    left, top, right, bottom = area
+    return max(left, min(x, right - size)), max(top, min(y, bottom - size))
+
+
 class FloatingWidget:
     def __init__(self, on_click_callback, on_exit_callback, on_settings_callback=None,
                  on_restart_callback=None, on_keep_mic_open_callback=None, keep_mic_open=False):
@@ -92,13 +123,14 @@ class FloatingWidget:
     def _initial_position(self):
         """初期表示位置を返す。
 
-        前回ドラッグで移動した保存位置があればそれを使い、
+        前回ドラッグで移動した保存位置があればそれを使い(隠れる位置なら見える位置へ直す)、
         なければ作業領域(タスクバー除く)の左下に配置する。
         """
         from .settings import current_settings
 
         x, y = current_settings.widget_x, current_settings.widget_y
-        if x is not None and y is not None and self._is_on_screen(x, y):
+        if x is not None and y is not None:
+            x, y = keep_visible(x, y, WIDGET_SIZE)
             logger.info(f"Restoring widget position: +{x}+{y}")
             return x, y
 
@@ -109,28 +141,11 @@ class FloatingWidget:
         # フォールバック: スクリーン全体サイズ(タスクバー込み)から概算
         return SCREEN_MARGIN, self.root.winfo_screenheight() - WIDGET_SIZE - SCREEN_MARGIN * 3
 
-    def _is_on_screen(self, x, y):
-        """座標が仮想スクリーン(マルチモニタ含む)内に収まっているか"""
-        try:
-            SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN = 76, 77
-            SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 78, 79
-            user32 = ctypes.windll.user32
-            vx = user32.GetSystemMetrics(SM_XVIRTUALSCREEN)
-            vy = user32.GetSystemMetrics(SM_YVIRTUALSCREEN)
-            vw = user32.GetSystemMetrics(SM_CXVIRTUALSCREEN)
-            vh = user32.GetSystemMetrics(SM_CYVIRTUALSCREEN)
-            return (vx <= x <= vx + vw - WIDGET_SIZE
-                    and vy <= y <= vy + vh - WIDGET_SIZE)
-        except Exception:
-            # 判定できない場合は保存位置をそのまま信用する
-            return True
-
-    def _save_position(self):
-        """現在のウィンドウ位置を設定ファイルに保存する"""
+    def _save_position(self, x, y):
+        """ウィンドウ位置を設定ファイルに保存する"""
         try:
             from .settings import current_settings, update_settings
 
-            x, y = self.root.winfo_x(), self.root.winfo_y()
             if update_settings({'widget_x': x, 'widget_y': y}):
                 current_settings.widget_x = x
                 current_settings.widget_y = y
@@ -163,7 +178,9 @@ class FloatingWidget:
                 threading.Thread(target=self.on_click_callback).start()
         else:
             # ドラッグ終了時に位置を保存し、次回起動時に復元する
-            self._save_position()
+            x, y = keep_visible(self.root.winfo_x(), self.root.winfo_y(), WIDGET_SIZE)
+            self.root.geometry(f"+{x}+{y}")
+            self._save_position(x, y)
 
     def show_context_menu(self, event):
         self.menu.post(event.x_root, event.y_root)
