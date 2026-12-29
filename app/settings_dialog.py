@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 from typing import Callable
+from .gui import ICON_PATH
 from .logger import logger
 from .settings import AVAILABLE_MODELS, LANGUAGES, DEVICE_OPTIONS, COMPUTE_TYPE_OPTIONS
 
@@ -185,7 +186,10 @@ class SettingsDialog:
         self.window.resizable(True, True)
 
         # モーダルダイアログとして設定
-        self.window.transient(parent)
+        # 親は画面に出していないため、transient にすると一緒に隠れてしまう
+        self.window.iconbitmap(ICON_PATH)
+        self.window.lift()
+        self.window.focus_force()
         self.window.grab_set()
 
         # 中央に配置
@@ -332,7 +336,7 @@ class SettingsDialog:
         ttk.Label(
             tab,
             text="オンの間はマイクを開いたままにします。イヤホンの音は通話の音質(こもった音)になります。\n"
-                 "右クリックメニューからも切り替えられます。",
+                 "タスクバーのアイコンの右クリックからも切り替えられます。",
             foreground='gray'
         ).grid(row=row, column=0, columnspan=2, sticky='w')
         row += 1

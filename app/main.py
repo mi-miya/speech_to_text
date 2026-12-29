@@ -51,7 +51,7 @@ def ensure_single_instance():
         if attempt < attempts - 1:
             time.sleep(0.25)
     ctypes.windll.user32.MessageBoxW(
-        0, "音声入力ツールは既に起動しています。\nタスクトレイまたは画面上のアイコンを確認してください。",
+        0, "音声入力ツールは既に起動しています。\nタスクバーの「書」のアイコンから操作できます。",
         "音声入力ツール", 0x40)
     sys.exit(0)
 
@@ -163,9 +163,9 @@ class MainApp:
             except Exception as e:
                 logger.error(f"Failed to update tray: {e}")
 
-        # Update Floating GUI
+        # タスクバーのボタン
         if self.gui:
-            self.gui.set_state(self.state, color)
+            self.gui.set_state(self.state)
 
     def on_hotkey(self):
         """ホットキーコールバック"""
@@ -188,7 +188,7 @@ class MainApp:
         if not self.recorder.start():
             # エラー表示は recorder 側で済んでいる
             return
-        # 録音開始の音は鳴らさない（理由は sounds.py の先頭）。アイコンが赤くなったら話してよい
+        # 録音開始の音は鳴らさない（理由は sounds.py の先頭）。アイコンに赤い丸が付いたら話してよい
         self.state = RECORDING
         self.update_icon_state()
 
@@ -246,7 +246,7 @@ class MainApp:
             if not self.transcriber.is_ready():
                 logger.info("Model still loading, showing LOADING state...")
                 if self.gui:
-                    self.gui.set_state("LOADING", "orange")
+                    self.gui.set_state("LOADING")
                 ready = self.transcriber.ensure_ready()
                 self.update_icon_state()
                 if not ready:
@@ -295,6 +295,13 @@ class MainApp:
     def show_settings_dialog(self):
         """設定ダイアログを表示"""
         if not self.gui:
+            return
+
+        # 既に開いていれば前面に出すだけにする
+        if self._settings_dialog is not None and self._settings_dialog.window.winfo_exists():
+            self._settings_dialog.window.deiconify()
+            self._settings_dialog.window.lift()
+            self._settings_dialog.window.focus_force()
             return
 
         # 遅延インポート
@@ -388,7 +395,7 @@ class MainApp:
 
 import signal
 import time
-from .gui import FloatingWidget
+from .gui import AppWindow
 
 
 def check_first_run() -> bool:
@@ -429,7 +436,7 @@ if __name__ == "__main__":
         app = MainApp()
 
         # Initialize GUI
-        app.gui = FloatingWidget(
+        app.gui = AppWindow(
             on_click_callback=app.on_hotkey,
             on_exit_callback=lambda: app.exit_app(None, None),
             on_settings_callback=app.show_settings_dialog,

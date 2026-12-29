@@ -53,7 +53,7 @@ KEEP_MIC_OPEN_QUESTION = (
     "常時通話モードを使いますか？\n\n"
     + KEEP_MIC_OPEN_EXPLANATION
     + "\n\nBluetooth イヤホンを使っていない場合は「いいえ」を選んでください。\n"
-    "あとから右クリックメニューや設定画面で、いつでも切り替えられます。"
+    "あとからタスクバーのアイコンの右クリックや設定画面で、いつでも切り替えられます。"
 )
 
 DEFAULT_INITIAL_PROMPT ="はい、では始めます。今日の打ち合わせでは、資料の修正点と次回の日程について確認しました。よろしくお願いします。"
@@ -64,7 +64,7 @@ _OLD_DEFAULT_PROMPTS = (
 )
 
 # 非推奨フィールド（保存時に自動削除）
-_DEPRECATED_KEYS = ['whisper_cli_path', 'model_path', 'n_gpu_layers', 'best_of', 'carry_initial_prompt', 'batch_size', 'chunk_length_s']
+_DEPRECATED_KEYS = ['whisper_cli_path', 'model_path', 'n_gpu_layers', 'best_of', 'carry_initial_prompt', 'batch_size', 'chunk_length_s', 'widget_x', 'widget_y']
 
 # 旧モデルパス/HuggingFace IDから faster-whisper モデル名へのマッピング
 MODEL_MIGRATION_MAP = {
@@ -164,8 +164,6 @@ class Settings(BaseModel):
     debug_history_days: int = 14
     # 起動からこの時間がたったら、使っていないときに自動で再起動する (0 で無効)
     auto_restart_hours: int = 6
-    widget_x: Optional[int] = None  # フローティングアイコンの保存位置 (未設定なら画面左下)
-    widget_y: Optional[int] = None
 
     def resolve_paths(self):
         # Resolve relative paths
